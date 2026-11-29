@@ -53,6 +53,146 @@ TSTPort STPort[NSTPORTS];
 TDongle Dongle;
 #endif
 
+#if defined(SSE_DONGLE_BLACK)
+/*  Steinberg "black dongles".
+    The standard black dongle PCB carries one PAL16R8 (or a GAL16V8
+    replacement) wired straight to the cartridge port:
+      pin 1 CLK = UDS          pin 11 /OE = ROM3 ($FB0000-$FBFFFF)
+      pins 2-5  = A1 A2 A3 A4  pins 6-9  = A8 A7 A6 A5
+      pins 12-19 (registered, active low) = D9 D11 D13 D15 D8 D10 D12 D14
+    The registers load on the rising edge of UDS, i.e. at the end of every
+    bus cycle using the upper data strobe, whatever the address. When ROM3
+    is read, the PAL puts its current state on D8-D15 (before the clock of
+    that same cycle). D0-D7 are not driven.
+    Each program is stored as the AND array of its GAL16V8 JED file (all
+    three are registered mode, active-low outputs, all product terms
+    enabled): one DWORD per product term, bit c set where fuse column c is
+    intact. Columns come in pairs (true, complement) for pins
+    2,19,3,18,4,17,5,16,6,15,7,14,8,13,9,12. Tables generated from the JED
+    files and checked against them for all 65536 input/state combinations.
+    On selection a 64KB next-state table is built, so a clock is one lookup.
+    GAL registers power up low, so all output pins start high.
+*/
+
+static const DWORD BlackDongleFuses[TDongle::CUBASE2-TDongle::SYNTHWORKS+1][64]={
+  { // Synthworks DX/TX (synw_dx_gal.jed)
+    0x00041000,0x10800000,0x12122211,0x00044445, // pin 19
+    0x00080009,0x00080081,0x00080801,0x00088001,
+    0x00000045,0x00000089,0x10000800,0x12122211, // pin 18
+    0x88881048,0x00041080,0x00401080,0x04001080,
+    0x04881000,0x08041000,0x08401000,0x90000000, // pin 17
+    0x12122211,0x04444445,0x08000009,0x08000081,
+    0x00481000,0x00841000,0x18000000,0x12122211, // pin 16
+    0x00444445,0x00800009,0x00800081,0x00800801,
+    0x48881000,0x80041000,0x80401000,0x84001000, // pin 15
+    0x10000008,0x12122211,0x44444445,0x80000009,
+    0x00004445,0x00008009,0x00008081,0x00008801, // pin 14
+    0x10080000,0x12122211,0x88885888,0x00049000,
+    0x00000445,0x00000809,0x00000881,0x10008000, // pin 13
+    0x12122211,0x88881488,0x00041800,0x00401800,
+    0x00000005,0x10000080,0x12122211,0x88881004, // pin 12
+    0x00041008,0x00401008,0x04001008,0x40001008,
+  },
+  { // Avalon 2.1 (Avalon-OK.jed)
+    0x00000045,0x00000089,0x10000800,0x12122112, // pin 19
+    0x88881048,0x00041080,0x00401080,0x04001080,
+    0x00004445,0x00008009,0x00008081,0x00008801, // pin 18
+    0x10080000,0x12122112,0x88885888,0x00049000,
+    0x00000005,0x10000080,0x12122112,0x88881004, // pin 17
+    0x00041008,0x00401008,0x04001008,0x40001008,
+    0x00481000,0x00841000,0x18000000,0x12122112, // pin 16
+    0x00444445,0x00800009,0x00800081,0x00800801,
+    0x00041000,0x10800000,0x12122112,0x00044445, // pin 15
+    0x00080009,0x00080081,0x00080801,0x00088001,
+    0x48881000,0x80041000,0x80401000,0x84001000, // pin 14
+    0x10000008,0x12122112,0x44444445,0x80000009,
+    0x00000445,0x00000809,0x00000881,0x10008000, // pin 13
+    0x12122112,0x88881488,0x00041800,0x00401800,
+    0x04881000,0x08041000,0x08401000,0x90000000, // pin 12
+    0x12122112,0x04444445,0x08000009,0x08000081,
+  },
+  { // Cubase 2 (CUBASE2.JED, tOri)
+    0x00004445,0x00008009,0x00008081,0x00008801, // pin 19
+    0x10080000,0x12111222,0x88885888,0x00049000,
+    0x00481000,0x00841000,0x18000000,0x12111222, // pin 18
+    0x00444445,0x00800009,0x00800081,0x00800801,
+    0x48881000,0x80041000,0x80401000,0x84001000, // pin 17
+    0x10000008,0x12111222,0x44444445,0x80000009,
+    0x00000045,0x00000089,0x10000800,0x12111222, // pin 16
+    0x88881048,0x00041080,0x00401080,0x04001080,
+    0x00000445,0x00000809,0x00000881,0x10008000, // pin 15
+    0x12111222,0x88881488,0x00041800,0x00401800,
+    0x04881000,0x08041000,0x08401000,0x90000000, // pin 14
+    0x12111222,0x04444445,0x08000009,0x08000081,
+    0x00041000,0x10800000,0x12111222,0x00044445, // pin 13
+    0x00080009,0x00080081,0x00080801,0x00088001,
+    0x00000005,0x10000080,0x12111222,0x88881004, // pin 12
+    0x00041008,0x00401008,0x04001008,0x40001008,
+  }
+};
+
+BYTE BlackDonglePal=0xFF;
+static BYTE BlackDongleNext[0x10000]; // [A8..A1 << 8 | state] -> next state
+static int BlackDongleBuilt=-1;
+
+static void BlackDongleBuild(int id) {
+  static const BYTE colpin[16]={2,19,3,18,4,17,5,16,6,15,7,14,8,13,9,12};
+  const DWORD *fuse=BlackDongleFuses[id-TDongle::SYNTHWORKS];
+  for(int a=0;a<256;a++) // a = A8..A1
+  {
+    // pins 2..9 = A1 A2 A3 A4 A8 A7 A6 A5
+    int const in[8]={a&1,(a>>1)&1,(a>>2)&1,(a>>3)&1,(a>>7)&1,(a>>6)&1,
+      (a>>5)&1,(a>>4)&1};
+    for(int s=0;s<256;s++) // s = pins 19..12
+    {
+      DWORD vec=0; // available literals
+      for(int k=0;k<16;k++)
+      {
+        int const p=colpin[k];
+        int const v=(p<10) ? in[p-2] : ((s>>(p-12))&1);
+        vec|=(v?1u:2u)<<(2*k);
+      }
+      BYTE next=0;
+      for(int olmc=0;olmc<8;olmc++) // OLMC 0 = pin 19
+      {
+        bool sop=false;
+        for(int r=olmc*8;r<olmc*8+8 && !sop;r++)
+          sop=((vec&fuse[r])==fuse[r]);
+        if(!sop) // Q=SOP, pin=/Q
+          next|=(BYTE)(1<<(7-olmc));
+      }
+      BlackDongleNext[(a<<8)|s]=next;
+    }
+  }
+  BlackDonglePal=0xFF; // a different dongle was plugged in
+  BlackDongleBuilt=id;
+}
+
+
+void BlackDongleStep(MEM_ADDRESS ad) { // end of a UDS cycle
+  if(BlackDongleBuilt!=DONGLE_ID)
+    BlackDongleBuild(DONGLE_ID);
+  BlackDonglePal=BlackDongleNext[(((ad>>1)&0xFF)<<8)|BlackDonglePal];
+}
+
+
+WORD BlackDongleRead() { // what the CPU sees on a ROM3 read
+  if(BlackDongleBuilt!=DONGLE_ID)
+    BlackDongleBuild(DONGLE_ID);
+  BYTE const s=BlackDonglePal;
+  WORD d=0x00FF; // D0-D7 undriven
+  if(s&0x01) d|=1<<9;  // pin 12
+  if(s&0x02) d|=1<<11; // pin 13
+  if(s&0x04) d|=1<<13; // pin 14
+  if(s&0x08) d|=1<<15; // pin 15
+  if(s&0x10) d|=1<<8;  // pin 16
+  if(s&0x20) d|=1<<10; // pin 17
+  if(s&0x40) d|=1<<12; // pin 18
+  if(s&0x80) d|=1<<14; // pin 19
+  return d;
+}
+#endif
+
 // MIDI Port
 
 #define LOGSECTION LOGSECTION_PORTS 

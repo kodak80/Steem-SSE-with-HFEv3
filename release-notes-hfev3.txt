@@ -6,6 +6,16 @@ branch (r1511), adding support for HFE v3 floppy images ("HXCHFEV3", as
 written by the HxC Floppy Emulator software and used by FlashFloppy and HxC
 hardware). Source: https://github.com/kodak80/Steem-SSE-with-HFEv3
 
+What's new in HFEv3-11
+- Steinberg "black dongles": the cartridge-port dongle used by Synthworks
+  DX/TX, Avalon 2.1 and Cubase 2 is emulated. Options > Ports > Various:
+  "Synthworks DX/TX", "Avalon 2.1" or "Cubase 2 (Steinberg black dongle)".
+  No cartridge file is needed (remove any cartridge). The dongle is a
+  PAL16R8 clocked by every bus cycle with UDS, read at $FBxxxx; each one
+  runs from its GAL16V8 JED (TPH / Medway Boys, tOri) and matches it for
+  every input and state.
+  Confirmed: Synthworks DX/TX.
+
 What's new in HFEv3-10
 - PicoGUS ISA sound card: Steem can emulate a PicoGUS 2.0 (GUS with 1MB,
   Sound Blaster, AdLib) on an ISA bus like the Raven060's, at $F20000, so

@@ -91,7 +91,7 @@ inline int GetPortIOType(int PortType)
 struct TDongle { 
   // they're not all protection dongles
   enum {NONE,BAT2,MUSIC_MASTER,URC,LEADERBOARD,TENTHFRAME,MULTIFACE,
-    PROSOUND,CRICKET,RUGBY,SOCCER,JEANNEDARC};
+    PROSOUND,CRICKET,RUGBY,SOCCER,JEANNEDARC,SYNTHWORKS,AVALON,CUBASE2}; // keep the black dongles last and together
   COUNTER_VAR Timing;
   WORD Value;
 };
@@ -170,6 +170,23 @@ struct TSTPort {
 
 extern TSTPort STPort[NSTPORTS];
 extern TDongle Dongle;
+#if defined(SSE_DONGLE_BLACK)
+/*  Steinberg "black dongles": one PAL16R8 (or GAL16V8 replacement) in the
+    cartridge port, CLK=UDS, /OE=ROM3, inputs A1-A8, registered outputs on
+    D8-D15. The PAL is clocked at the end of every bus cycle with UDS asserted
+    (CPU or blitter, any address), and drives D8-D15 when ROM3 ($FBxxxx) is
+    read. Same PCB for each program, only the PAL fuse map differs.
+*/
+extern BYTE BlackDonglePal; // pin levels, bit n = pin 12+n
+void BlackDongleStep(MEM_ADDRESS ad);
+WORD BlackDongleRead();
+#define BLACKDONGLE_ACTIVE (DONGLE_ID>=TDongle::SYNTHWORKS && DONGLE_ID<=TDongle::CUBASE2)
+#define BLACKDONGLE_UDS(ad) {if(BLACKDONGLE_ACTIVE) BlackDongleStep(ad);}
+#define BLACKDONGLE_ROM3(ad) (BLACKDONGLE_ACTIVE && ((ad)&0xFF0000)==0xFB0000)
+#else
+#define BLACKDONGLE_UDS(ad)
+#define BLACKDONGLE_ROM3(ad) (false)
+#endif
 
 
 #endif//#ifndef STPORTS_DECLA_H
