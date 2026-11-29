@@ -16,7 +16,7 @@ What's new in HFEv3-11
   - "Cubase 3 (Steinberg red dongle)": an Intel 5C060 clocked by each
     ROM3 read, answering on D8 (TPH "keystein" SRD_OK).
   Each one matches its fuse map for every input and state.
-  Confirmed: Synthworks DX/TX.
+  Confirmed: Synthworks DX/TX, Avalon 2.1, Cubase 2, Cubase 3.
 
 What's new in HFEv3-10
 - PicoGUS ISA sound card: Steem can emulate a PicoGUS 2.0 (GUS with 1MB,
