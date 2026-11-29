@@ -91,7 +91,7 @@ inline int GetPortIOType(int PortType)
 struct TDongle { 
   // they're not all protection dongles
   enum {NONE,BAT2,MUSIC_MASTER,URC,LEADERBOARD,TENTHFRAME,MULTIFACE,
-    PROSOUND,CRICKET,RUGBY,SOCCER,JEANNEDARC};
+    PROSOUND,CRICKET,RUGBY,SOCCER,JEANNEDARC,SYNTHWORKS};
   COUNTER_VAR Timing;
   WORD Value;
 };
@@ -170,6 +170,21 @@ struct TSTPort {
 
 extern TSTPort STPort[NSTPORTS];
 extern TDongle Dongle;
+#if defined(SSE_DONGLE_SYNTHWORKS)
+/*  Synthworks DX/TX black dongle (Steinberg PAL16R8 / GAL16V8 in cartridge port).
+    CLK=UDS, /OE=ROM3, inputs A1-A8, registered outputs on D8-D15.
+    The PAL is clocked at the end of every bus cycle with UDS asserted
+    (CPU or blitter, any address), and drives D8-D15 when ROM3 ($FBxxxx) is read.
+*/
+extern BYTE SynthworksPal; // pin levels, bit n = pin 12+n
+void SynthworksDongleStep(MEM_ADDRESS ad);
+WORD SynthworksDongleRead();
+#define SYNTHWORKS_UDS(ad) {if(DONGLE_ID==TDongle::SYNTHWORKS) SynthworksDongleStep(ad);}
+#define SYNTHWORKS_ROM3(ad) (DONGLE_ID==TDongle::SYNTHWORKS && ((ad)&0xFF0000)==0xFB0000)
+#else
+#define SYNTHWORKS_UDS(ad)
+#define SYNTHWORKS_ROM3(ad) (false)
+#endif
 
 
 #endif//#ifndef STPORTS_DECLA_H

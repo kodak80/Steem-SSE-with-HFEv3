@@ -1319,6 +1319,9 @@ void TOptionBox::CreatePortOptions(int port,int& y) {
 #if defined(SSE_DONGLE_PROSOUND)
     CBAddString(Win,T("Pro Sound Designer (WOD/LXS)"),TDongle::PROSOUND);
 #endif
+#if defined(SSE_DONGLE_SYNTHWORKS)
+    CBAddString(Win,T("Synthworks DX/TX (Steinberg black dongle)"),TDongle::SYNTHWORKS);
+#endif
 #if defined(SSE_DONGLE_MULTIFACE)
     CBAddString(Win,T("Multiface Cartridge switch"),TDongle::MULTIFACE);
 #endif
@@ -1599,6 +1602,9 @@ void TOptionBox::CreatePortsPage() {
 #endif
 #if defined(SSE_DONGLE_PROSOUND)
     ConnectDD[p].additem(T("Pro Sound Designer (WOD/LXS)"),TDongle::PROSOUND);
+#endif
+#if defined(SSE_DONGLE_SYNTHWORKS)
+    ConnectDD[p].additem(T("Synthworks DX/TX (Steinberg black dongle)"),TDongle::SYNTHWORKS);
 #endif
 #if defined(SSE_DONGLE_MULTIFACE)
     ConnectDD[p].additem(T("Multiface Cartridge switch"),TDongle::MULTIFACE);

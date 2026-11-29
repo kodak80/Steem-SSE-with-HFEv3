@@ -506,6 +506,7 @@ WORD Blitter_DPeek(MEM_ADDRESS ad) {
   if(SSEConfig.Cubase2Cart)
     CartridgeCheck(abus,CartridgeData); // not really necessary
 #endif
+  SYNTHWORKS_UDS(abus);
   return dbus;
 }
 
@@ -516,6 +517,7 @@ void Blitter_DPoke() {
   if(SSEConfig.Cubase2Cart)
     CartridgeCheck(abus,CartridgeData); // not really necessary
 #endif
+  SYNTHWORKS_UDS(abus);
   TRY_M68K_EXCEPTION
   if(abus<himem) 
   {

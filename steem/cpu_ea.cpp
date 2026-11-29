@@ -138,6 +138,13 @@ BYTE m68k_peek_st(MEM_ADDRESS const ad) {
   case TGlue::CART:
   {
     MEM_ADDRESS cartbus=fake_abus-Glue.cartbase;
+#if defined(SSE_DONGLE_SYNTHWORKS)
+    if(SYNTHWORKS_ROM3(abus))
+    {
+      d8=(BYTE)(bit0 ? 0xFF : (SynthworksDongleRead()>>8));
+      break;
+    }
+#endif
 #if defined(SSE_SOUND_CARTRIDGE)
 /*  See m68k_dpeek().
     B.A.T I and II and Music Master use MOVE.W.
@@ -183,6 +190,10 @@ BYTE m68k_peek_st(MEM_ADDRESS const ad) {
     break;
   }
   case TGlue::CART3:
+#if defined(SSE_DONGLE_SYNTHWORKS)
+    if(SYNTHWORKS_ROM3(abus)) // dongle without cartridge
+      d8=(BYTE)(bit0 ? 0xFF : (SynthworksDongleRead()>>8));
+#endif
     DEBUG_CHECK_READ_B(fake_abus); //?
     TRACE_LOG("%06X: PEEK (%06X)=%04X\n",old_pc,fake_abus,d8);
     break;
@@ -234,6 +245,8 @@ BYTE m68k_peek_st(MEM_ADDRESS const ad) {
   if(DoCheckCub2)
     CartridgeCheck(abus,CartridgeData);
 #endif
+  if(!bit0) // UDS cycle: clock the Synthworks PAL
+    SYNTHWORKS_UDS(abus);
 #if defined(SSE_STATS_EXT)
   Stats.BusRead++;
 #endif
@@ -288,6 +301,13 @@ WORD m68k_dpeek_st(MEM_ADDRESS const ad) {
   case TGlue::CART:
   {
     MEM_ADDRESS cartbus=abus-Glue.cartbase;
+#if defined(SSE_DONGLE_SYNTHWORKS)
+    if(SYNTHWORKS_ROM3(abus))
+    {
+      dbus=SynthworksDongleRead();
+      break;
+    }
+#endif
 #if defined(SSE_SOUND_CARTRIDGE)
     /*  The MV16 cartridge was designed for the game B.A.T.
         It plays samples sent through reading an address on the
@@ -329,6 +349,10 @@ WORD m68k_dpeek_st(MEM_ADDRESS const ad) {
     break;
   }
   case TGlue::CART3:
+#if defined(SSE_DONGLE_SYNTHWORKS)
+    if(SYNTHWORKS_ROM3(abus)) // dongle without cartridge
+      dbus=SynthworksDongleRead();
+#endif
     DEBUG_CHECK_READ_W(abus); //?
     TRACE_LOG("%06X: DPEEK (%06X)=%04X\n",old_pc,abus,dbus);
     break;
@@ -379,6 +403,7 @@ WORD m68k_dpeek_st(MEM_ADDRESS const ad) {
   if(DoCheckCub2)
     CartridgeCheck(abus,CartridgeData);
 #endif
+  SYNTHWORKS_UDS(abus);
 #if defined(SSE_STATS_EXT)
   Stats.BusRead++;
 #endif
@@ -646,6 +671,7 @@ WORD m68k_fetch_st(MEM_ADDRESS const ad) { // almost like dpeek
   if(SSEConfig.Cubase2Cart) // we don't test fetching from cartridge
     CartridgeCheck(abus,CartridgeData);
 #endif
+  SYNTHWORKS_UDS(ad);
 #if defined(SSE_STATS_EXT)
   Stats.BusRead++;
 #endif
@@ -662,6 +688,8 @@ void m68k_poke_abus0(BYTE const x) {
   if(SSEConfig.Cubase2Cart && !(fake_abus&1)) // UDS only
     CartridgeCheck(abus,CartridgeData);
 #endif
+  if(!(fake_abus&1)) // UDS only
+    SYNTHWORKS_UDS(abus);
   BYTE b=(BYTE)(abus>>16);
   switch(Glue.Decode[b]) {
   case TGlue::MMU_CONFUSED:
@@ -743,6 +771,7 @@ void m68k_dpoke_abus0(WORD const x) {
   if(SSEConfig.Cubase2Cart)
     CartridgeCheck(abus,CartridgeData);
 #endif
+  SYNTHWORKS_UDS(abus);
   BYTE b=(BYTE)(abus>>16);
   switch(Glue.Decode[b]) {
   case TGlue::MMU_CONFUSED:

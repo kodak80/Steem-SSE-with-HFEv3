@@ -53,6 +53,114 @@ TSTPort STPort[NSTPORTS];
 TDongle Dongle;
 #endif
 
+#if defined(SSE_DONGLE_SYNTHWORKS)
+/*  Synthworks DX/TX "black dongle".
+    Steinberg's standard black dongle PCB carries one PAL16R8 (or a GAL16V8
+    replacement) wired straight to the cartridge port:
+      pin 1 CLK = UDS          pin 11 /OE = ROM3 ($FB0000-$FBFFFF)
+      pins 2-5  = A1 A2 A3 A4  pins 6-9  = A8 A7 A6 A5
+      pins 12-19 (registered, active low) = D9 D11 D13 D15 D8 D10 D12 D14
+    The registers load on the rising edge of UDS, i.e. at the end of every
+    bus cycle using the upper data strobe, whatever the address. When ROM3
+    is read, the PAL puts its current state on D8-D15 (before the clock of
+    that same cycle). D0-D7 are not driven.
+    Logic from synw_dx.eqn (TPH / Medway Boys "cracked" GAL), cross-checked
+    against synw_dx_gal.jed for all 65536 input/state combinations.
+    GAL registers power up low, so all output pins start high.
+*/
+
+BYTE SynthworksPal=0xFF;
+
+void SynthworksDongleStep(MEM_ADDRESS ad) {
+  bool const a1=(ad>>1)&1,a2=(ad>>2)&1,a3=(ad>>3)&1,a4=(ad>>4)&1,
+    a5=(ad>>5)&1,a6=(ad>>6)&1,a7=(ad>>7)&1,a8=(ad>>8)&1;
+  BYTE const s=SynthworksPal;
+  bool const p12=s&1,p13=(s>>1)&1,p14=(s>>2)&1,p15=(s>>3)&1,
+    p16=(s>>4)&1,p17=(s>>5)&1,p18=(s>>6)&1,p19=(s>>7)&1;
+  bool const n19=!((a4&&p15)
+    ||(!p14&&a5)
+    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
+    ||(a1&&p19&&p18&&p17&&p16&&p15)
+    ||(a1&&!p19&&!p15)
+    ||(a1&&!p18&&!p15)
+    ||(a1&&!p17&&!p15)
+    ||(a1&&!p16&&!p15));
+  bool const n18=!((a1&&p19&&p18)
+    ||(a1&&!p19&&!p18)
+    ||(!p17&&a5)
+    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
+    ||(!p19&&p18&&a4&&!p15&&!p14&&!p13&&!p12)
+    ||(!p18&&a4&&p15)
+    ||(!p18&&a4&&p14)
+    ||(!p18&&a4&&p13));
+  bool const n17=!((a4&&!p15&&!p14&&p13)
+    ||(a4&&p15&&!p13)
+    ||(a4&&p14&&!p13)
+    ||(a5&&!p12)
+    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
+    ||(a1&&p19&&p18&&p17&&p16&&p15&&p14&&p13)
+    ||(a1&&!p19&&!p13)
+    ||(a1&&!p18&&!p13));
+  bool const n16=!((a4&&!p15&&p14)
+    ||(a4&&p15&&!p14)
+    ||(!p13&&a5)
+    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
+    ||(a1&&p19&&p18&&p17&&p16&&p15&&p14)
+    ||(a1&&!p19&&!p14)
+    ||(a1&&!p18&&!p14)
+    ||(a1&&!p17&&!p14));
+  bool const n15=!((a4&&!p15&&!p14&&!p13&&p12)
+    ||(a4&&p15&&!p12)
+    ||(a4&&p14&&!p12)
+    ||(a4&&p13&&!p12)
+    ||(!p19&&a5)
+    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
+    ||(a1&&p19&&p18&&p17&&p16&&p15&&p14&&p13&&p12)
+    ||(a1&&!p19&&!p12));
+  bool const n14=!((a1&&p19&&p18&&p17&&p16)
+    ||(a1&&!p19&&!p16)
+    ||(a1&&!p18&&!p16)
+    ||(a1&&!p17&&!p16)
+    ||(!p15&&a5)
+    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
+    ||(!p19&&!p18&&!p17&&a4&&p16&&!p15&&!p14&&!p13&&!p12)
+    ||(a4&&!p16&&p15));
+  bool const n13=!((a1&&p19&&p18&&p17)
+    ||(a1&&!p19&&!p17)
+    ||(a1&&!p18&&!p17)
+    ||(!p16&&a5)
+    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
+    ||(!p19&&!p18&&p17&&a4&&!p15&&!p14&&!p13&&!p12)
+    ||(!p17&&a4&&p15)
+    ||(!p17&&a4&&p14));
+  bool const n12=!((a1&&p19)
+    ||(!p18&&a5)
+    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
+    ||(p19&&a4&&!p15&&!p14&&!p13&&!p12)
+    ||(!p19&&a4&&p15)
+    ||(!p19&&a4&&p14)
+    ||(!p19&&a4&&p13)
+    ||(!p19&&a4&&p12));
+  SynthworksPal=(BYTE)(n12|(n13<<1)|(n14<<2)|(n15<<3)|(n16<<4)|(n17<<5)
+    |(n18<<6)|(n19<<7));
+}
+
+
+WORD SynthworksDongleRead() { // what the CPU sees on a ROM3 read
+  BYTE const s=SynthworksPal;
+  WORD d=0x00FF; // D0-D7 undriven
+  if(s&0x01) d|=1<<9;  // pin 12
+  if(s&0x02) d|=1<<11; // pin 13
+  if(s&0x04) d|=1<<13; // pin 14
+  if(s&0x08) d|=1<<15; // pin 15
+  if(s&0x10) d|=1<<8;  // pin 16
+  if(s&0x20) d|=1<<10; // pin 17
+  if(s&0x40) d|=1<<12; // pin 18
+  if(s&0x80) d|=1<<14; // pin 19
+  return d;
+}
+#endif
+
 // MIDI Port
 
 #define LOGSECTION LOGSECTION_PORTS 

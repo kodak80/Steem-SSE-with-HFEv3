@@ -359,6 +359,7 @@ compilation of about everything.
 #define SSE_DONGLE_MULTIFACE
 #define SSE_DONGLE_MUSIC_MASTER
 #define SSE_DONGLE_URC
+#define SSE_DONGLE_SYNTHWORKS // Steinberg black dongle (PAL16R8) for Synthworks DX/TX, cartridge port
 // cubase dongles in cartridge port
 //#define SSE_DONGLE_CUBASE2 // heavy, little use
 #define SSE_DONGLE_CUBASE3 // for v4.2.0, but need special cartridge file
