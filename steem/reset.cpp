@@ -378,6 +378,14 @@ void reset_peripherals(bool const Cold) {
   if(Cold)
     memset(CartridgeData,0,CARTRIDGE_DATA_SIZE);
 #endif
+#if defined(SSE_DONGLE_BLACK)
+  if(Cold)
+    BlackDonglePal=0xFF; // power-up: GAL registers low, pins high
+#endif
+#if defined(SSE_DONGLE_RED)
+  if(Cold)
+    RedDongleState=0; // power-up: EPLD registers clear
+#endif
 }
 
 #undef LOGSECTION

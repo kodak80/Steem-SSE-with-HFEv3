@@ -91,7 +91,8 @@ inline int GetPortIOType(int PortType)
 struct TDongle { 
   // they're not all protection dongles
   enum {NONE,BAT2,MUSIC_MASTER,URC,LEADERBOARD,TENTHFRAME,MULTIFACE,
-    PROSOUND,CRICKET,RUGBY,SOCCER,JEANNEDARC,SYNTHWORKS};
+    PROSOUND,CRICKET,RUGBY,SOCCER,JEANNEDARC,SYNTHWORKS,AVALON,CUBASE2, // keep the black dongles together
+    CUBASE3};
   COUNTER_VAR Timing;
   WORD Value;
 };
@@ -170,20 +171,33 @@ struct TSTPort {
 
 extern TSTPort STPort[NSTPORTS];
 extern TDongle Dongle;
-#if defined(SSE_DONGLE_SYNTHWORKS)
-/*  Synthworks DX/TX black dongle (Steinberg PAL16R8 / GAL16V8 in cartridge port).
-    CLK=UDS, /OE=ROM3, inputs A1-A8, registered outputs on D8-D15.
-    The PAL is clocked at the end of every bus cycle with UDS asserted
-    (CPU or blitter, any address), and drives D8-D15 when ROM3 ($FBxxxx) is read.
+#if defined(SSE_DONGLE_BLACK)
+/*  Steinberg "black dongles": one PAL16R8 (or GAL16V8 replacement) in the
+    cartridge port, CLK=UDS, /OE=ROM3, inputs A1-A8, registered outputs on
+    D8-D15. The PAL is clocked at the end of every bus cycle with UDS asserted
+    (CPU or blitter, any address), and drives D8-D15 when ROM3 ($FBxxxx) is
+    read. Same PCB for each program, only the PAL fuse map differs.
 */
-extern BYTE SynthworksPal; // pin levels, bit n = pin 12+n
-void SynthworksDongleStep(MEM_ADDRESS ad);
-WORD SynthworksDongleRead();
-#define SYNTHWORKS_UDS(ad) {if(DONGLE_ID==TDongle::SYNTHWORKS) SynthworksDongleStep(ad);}
-#define SYNTHWORKS_ROM3(ad) (DONGLE_ID==TDongle::SYNTHWORKS && ((ad)&0xFF0000)==0xFB0000)
+extern BYTE BlackDonglePal; // pin levels, bit n = pin 12+n
+void BlackDongleStep(MEM_ADDRESS ad);
+WORD BlackDongleRead();
+#define BLACKDONGLE_ACTIVE (DONGLE_ID>=TDongle::SYNTHWORKS && DONGLE_ID<=TDongle::CUBASE2)
+#define BLACKDONGLE_UDS(ad) {if(BLACKDONGLE_ACTIVE) BlackDongleStep(ad);}
+#define BLACKDONGLE_ROM3(ad) (BLACKDONGLE_ACTIVE && ((ad)&0xFF0000)==0xFB0000)
 #else
-#define SYNTHWORKS_UDS(ad)
-#define SYNTHWORKS_ROM3(ad) (false)
+#define BLACKDONGLE_UDS(ad)
+#define BLACKDONGLE_ROM3(ad) (false)
+#endif
+#if defined(SSE_DONGLE_RED)
+/*  Steinberg red dongle (Cubase 3): one Intel 5C060 EPLD in the cartridge
+    port. Clocked at the end of every ROM3 ($FBxxxx) read, input A8, output
+    D8 (driven during ROM3 reads only).
+*/
+extern WORD RedDongleState; // 15 registers + D8 (bit 15)
+WORD RedDongleRom3(MEM_ADDRESS ad);
+#define REDDONGLE_ROM3(ad) (DONGLE_ID==TDongle::CUBASE3 && ((ad)&0xFF0000)==0xFB0000)
+#else
+#define REDDONGLE_ROM3(ad) (false)
 #endif
 
 

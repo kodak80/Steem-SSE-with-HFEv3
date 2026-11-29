@@ -1319,7 +1319,12 @@ void TOptionBox::CreatePortOptions(int port,int& y) {
 #if defined(SSE_DONGLE_PROSOUND)
     CBAddString(Win,T("Pro Sound Designer (WOD/LXS)"),TDongle::PROSOUND);
 #endif
-#if defined(SSE_DONGLE_SYNTHWORKS)
+#if defined(SSE_DONGLE_BLACK)
+    CBAddString(Win,T("Avalon 2.1 (Steinberg black dongle)"),TDongle::AVALON);
+    CBAddString(Win,T("Cubase 2 (Steinberg black dongle)"),TDongle::CUBASE2);
+#if defined(SSE_DONGLE_RED)
+    CBAddString(Win,T("Cubase 3 (Steinberg red dongle)"),TDongle::CUBASE3);
+#endif
     CBAddString(Win,T("Synthworks DX/TX (Steinberg black dongle)"),TDongle::SYNTHWORKS);
 #endif
 #if defined(SSE_DONGLE_MULTIFACE)
@@ -1603,7 +1608,12 @@ void TOptionBox::CreatePortsPage() {
 #if defined(SSE_DONGLE_PROSOUND)
     ConnectDD[p].additem(T("Pro Sound Designer (WOD/LXS)"),TDongle::PROSOUND);
 #endif
-#if defined(SSE_DONGLE_SYNTHWORKS)
+#if defined(SSE_DONGLE_BLACK)
+    ConnectDD[p].additem(T("Avalon 2.1 (Steinberg black dongle)"),TDongle::AVALON);
+    ConnectDD[p].additem(T("Cubase 2 (Steinberg black dongle)"),TDongle::CUBASE2);
+#if defined(SSE_DONGLE_RED)
+    ConnectDD[p].additem(T("Cubase 3 (Steinberg red dongle)"),TDongle::CUBASE3);
+#endif
     ConnectDD[p].additem(T("Synthworks DX/TX (Steinberg black dongle)"),TDongle::SYNTHWORKS);
 #endif
 #if defined(SSE_DONGLE_MULTIFACE)

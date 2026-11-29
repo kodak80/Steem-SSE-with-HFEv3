@@ -53,9 +53,9 @@ TSTPort STPort[NSTPORTS];
 TDongle Dongle;
 #endif
 
-#if defined(SSE_DONGLE_SYNTHWORKS)
-/*  Synthworks DX/TX "black dongle".
-    Steinberg's standard black dongle PCB carries one PAL16R8 (or a GAL16V8
+#if defined(SSE_DONGLE_BLACK)
+/*  Steinberg "black dongles".
+    The standard black dongle PCB carries one PAL16R8 (or a GAL16V8
     replacement) wired straight to the cartridge port:
       pin 1 CLK = UDS          pin 11 /OE = ROM3 ($FB0000-$FBFFFF)
       pins 2-5  = A1 A2 A3 A4  pins 6-9  = A8 A7 A6 A5
@@ -64,90 +64,122 @@ TDongle Dongle;
     bus cycle using the upper data strobe, whatever the address. When ROM3
     is read, the PAL puts its current state on D8-D15 (before the clock of
     that same cycle). D0-D7 are not driven.
-    Logic from synw_dx.eqn (TPH / Medway Boys "cracked" GAL), cross-checked
-    against synw_dx_gal.jed for all 65536 input/state combinations.
+    Each program is stored as the AND array of its GAL16V8 JED file (all
+    three are registered mode, active-low outputs, all product terms
+    enabled): one DWORD per product term, bit c set where fuse column c is
+    intact. Columns come in pairs (true, complement) for pins
+    2,19,3,18,4,17,5,16,6,15,7,14,8,13,9,12. Tables generated from the JED
+    files and checked against them for all 65536 input/state combinations.
+    On selection a 64KB next-state table is built, so a clock is one lookup.
     GAL registers power up low, so all output pins start high.
 */
 
-BYTE SynthworksPal=0xFF;
+static const DWORD BlackDongleFuses[TDongle::CUBASE2-TDongle::SYNTHWORKS+1][64]={
+  { // Synthworks DX/TX (synw_dx_gal.jed)
+    0x00041000,0x10800000,0x12122211,0x00044445, // pin 19
+    0x00080009,0x00080081,0x00080801,0x00088001,
+    0x00000045,0x00000089,0x10000800,0x12122211, // pin 18
+    0x88881048,0x00041080,0x00401080,0x04001080,
+    0x04881000,0x08041000,0x08401000,0x90000000, // pin 17
+    0x12122211,0x04444445,0x08000009,0x08000081,
+    0x00481000,0x00841000,0x18000000,0x12122211, // pin 16
+    0x00444445,0x00800009,0x00800081,0x00800801,
+    0x48881000,0x80041000,0x80401000,0x84001000, // pin 15
+    0x10000008,0x12122211,0x44444445,0x80000009,
+    0x00004445,0x00008009,0x00008081,0x00008801, // pin 14
+    0x10080000,0x12122211,0x88885888,0x00049000,
+    0x00000445,0x00000809,0x00000881,0x10008000, // pin 13
+    0x12122211,0x88881488,0x00041800,0x00401800,
+    0x00000005,0x10000080,0x12122211,0x88881004, // pin 12
+    0x00041008,0x00401008,0x04001008,0x40001008,
+  },
+  { // Avalon 2.1 (Avalon-OK.jed)
+    0x00000045,0x00000089,0x10000800,0x12122112, // pin 19
+    0x88881048,0x00041080,0x00401080,0x04001080,
+    0x00004445,0x00008009,0x00008081,0x00008801, // pin 18
+    0x10080000,0x12122112,0x88885888,0x00049000,
+    0x00000005,0x10000080,0x12122112,0x88881004, // pin 17
+    0x00041008,0x00401008,0x04001008,0x40001008,
+    0x00481000,0x00841000,0x18000000,0x12122112, // pin 16
+    0x00444445,0x00800009,0x00800081,0x00800801,
+    0x00041000,0x10800000,0x12122112,0x00044445, // pin 15
+    0x00080009,0x00080081,0x00080801,0x00088001,
+    0x48881000,0x80041000,0x80401000,0x84001000, // pin 14
+    0x10000008,0x12122112,0x44444445,0x80000009,
+    0x00000445,0x00000809,0x00000881,0x10008000, // pin 13
+    0x12122112,0x88881488,0x00041800,0x00401800,
+    0x04881000,0x08041000,0x08401000,0x90000000, // pin 12
+    0x12122112,0x04444445,0x08000009,0x08000081,
+  },
+  { // Cubase 2 (CUBASE2.JED, tOri)
+    0x00004445,0x00008009,0x00008081,0x00008801, // pin 19
+    0x10080000,0x12111222,0x88885888,0x00049000,
+    0x00481000,0x00841000,0x18000000,0x12111222, // pin 18
+    0x00444445,0x00800009,0x00800081,0x00800801,
+    0x48881000,0x80041000,0x80401000,0x84001000, // pin 17
+    0x10000008,0x12111222,0x44444445,0x80000009,
+    0x00000045,0x00000089,0x10000800,0x12111222, // pin 16
+    0x88881048,0x00041080,0x00401080,0x04001080,
+    0x00000445,0x00000809,0x00000881,0x10008000, // pin 15
+    0x12111222,0x88881488,0x00041800,0x00401800,
+    0x04881000,0x08041000,0x08401000,0x90000000, // pin 14
+    0x12111222,0x04444445,0x08000009,0x08000081,
+    0x00041000,0x10800000,0x12111222,0x00044445, // pin 13
+    0x00080009,0x00080081,0x00080801,0x00088001,
+    0x00000005,0x10000080,0x12111222,0x88881004, // pin 12
+    0x00041008,0x00401008,0x04001008,0x40001008,
+  }
+};
 
-void SynthworksDongleStep(MEM_ADDRESS ad) {
-  bool const a1=(ad>>1)&1,a2=(ad>>2)&1,a3=(ad>>3)&1,a4=(ad>>4)&1,
-    a5=(ad>>5)&1,a6=(ad>>6)&1,a7=(ad>>7)&1,a8=(ad>>8)&1;
-  BYTE const s=SynthworksPal;
-  bool const p12=s&1,p13=(s>>1)&1,p14=(s>>2)&1,p15=(s>>3)&1,
-    p16=(s>>4)&1,p17=(s>>5)&1,p18=(s>>6)&1,p19=(s>>7)&1;
-  bool const n19=!((a4&&p15)
-    ||(!p14&&a5)
-    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
-    ||(a1&&p19&&p18&&p17&&p16&&p15)
-    ||(a1&&!p19&&!p15)
-    ||(a1&&!p18&&!p15)
-    ||(a1&&!p17&&!p15)
-    ||(a1&&!p16&&!p15));
-  bool const n18=!((a1&&p19&&p18)
-    ||(a1&&!p19&&!p18)
-    ||(!p17&&a5)
-    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
-    ||(!p19&&p18&&a4&&!p15&&!p14&&!p13&&!p12)
-    ||(!p18&&a4&&p15)
-    ||(!p18&&a4&&p14)
-    ||(!p18&&a4&&p13));
-  bool const n17=!((a4&&!p15&&!p14&&p13)
-    ||(a4&&p15&&!p13)
-    ||(a4&&p14&&!p13)
-    ||(a5&&!p12)
-    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
-    ||(a1&&p19&&p18&&p17&&p16&&p15&&p14&&p13)
-    ||(a1&&!p19&&!p13)
-    ||(a1&&!p18&&!p13));
-  bool const n16=!((a4&&!p15&&p14)
-    ||(a4&&p15&&!p14)
-    ||(!p13&&a5)
-    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
-    ||(a1&&p19&&p18&&p17&&p16&&p15&&p14)
-    ||(a1&&!p19&&!p14)
-    ||(a1&&!p18&&!p14)
-    ||(a1&&!p17&&!p14));
-  bool const n15=!((a4&&!p15&&!p14&&!p13&&p12)
-    ||(a4&&p15&&!p12)
-    ||(a4&&p14&&!p12)
-    ||(a4&&p13&&!p12)
-    ||(!p19&&a5)
-    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
-    ||(a1&&p19&&p18&&p17&&p16&&p15&&p14&&p13&&p12)
-    ||(a1&&!p19&&!p12));
-  bool const n14=!((a1&&p19&&p18&&p17&&p16)
-    ||(a1&&!p19&&!p16)
-    ||(a1&&!p18&&!p16)
-    ||(a1&&!p17&&!p16)
-    ||(!p15&&a5)
-    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
-    ||(!p19&&!p18&&!p17&&a4&&p16&&!p15&&!p14&&!p13&&!p12)
-    ||(a4&&!p16&&p15));
-  bool const n13=!((a1&&p19&&p18&&p17)
-    ||(a1&&!p19&&!p17)
-    ||(a1&&!p18&&!p17)
-    ||(!p16&&a5)
-    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
-    ||(!p19&&!p18&&p17&&a4&&!p15&&!p14&&!p13&&!p12)
-    ||(!p17&&a4&&p15)
-    ||(!p17&&a4&&p14));
-  bool const n12=!((a1&&p19)
-    ||(!p18&&a5)
-    ||(a1&&a2&&!a3&&!a4&&!a8&&a7&&!a6&&a5)
-    ||(p19&&a4&&!p15&&!p14&&!p13&&!p12)
-    ||(!p19&&a4&&p15)
-    ||(!p19&&a4&&p14)
-    ||(!p19&&a4&&p13)
-    ||(!p19&&a4&&p12));
-  SynthworksPal=(BYTE)(n12|(n13<<1)|(n14<<2)|(n15<<3)|(n16<<4)|(n17<<5)
-    |(n18<<6)|(n19<<7));
+BYTE BlackDonglePal=0xFF;
+static BYTE BlackDongleNext[0x10000]; // [A8..A1 << 8 | state] -> next state
+static int BlackDongleBuilt=-1;
+
+static void BlackDongleBuild(int id) {
+  static const BYTE colpin[16]={2,19,3,18,4,17,5,16,6,15,7,14,8,13,9,12};
+  const DWORD *fuse=BlackDongleFuses[id-TDongle::SYNTHWORKS];
+  for(int a=0;a<256;a++) // a = A8..A1
+  {
+    // pins 2..9 = A1 A2 A3 A4 A8 A7 A6 A5
+    int const in[8]={a&1,(a>>1)&1,(a>>2)&1,(a>>3)&1,(a>>7)&1,(a>>6)&1,
+      (a>>5)&1,(a>>4)&1};
+    for(int s=0;s<256;s++) // s = pins 19..12
+    {
+      DWORD vec=0; // available literals
+      for(int k=0;k<16;k++)
+      {
+        int const p=colpin[k];
+        int const v=(p<10) ? in[p-2] : ((s>>(p-12))&1);
+        vec|=(v?1u:2u)<<(2*k);
+      }
+      BYTE next=0;
+      for(int olmc=0;olmc<8;olmc++) // OLMC 0 = pin 19
+      {
+        bool sop=false;
+        for(int r=olmc*8;r<olmc*8+8 && !sop;r++)
+          sop=((vec&fuse[r])==fuse[r]);
+        if(!sop) // Q=SOP, pin=/Q
+          next|=(BYTE)(1<<(7-olmc));
+      }
+      BlackDongleNext[(a<<8)|s]=next;
+    }
+  }
+  BlackDonglePal=0xFF; // a different dongle was plugged in
+  BlackDongleBuilt=id;
 }
 
 
-WORD SynthworksDongleRead() { // what the CPU sees on a ROM3 read
-  BYTE const s=SynthworksPal;
+void BlackDongleStep(MEM_ADDRESS ad) { // end of a UDS cycle
+  if(BlackDongleBuilt!=DONGLE_ID)
+    BlackDongleBuild(DONGLE_ID);
+  BlackDonglePal=BlackDongleNext[(((ad>>1)&0xFF)<<8)|BlackDonglePal];
+}
+
+
+WORD BlackDongleRead() { // what the CPU sees on a ROM3 read
+  if(BlackDongleBuilt!=DONGLE_ID)
+    BlackDongleBuild(DONGLE_ID);
+  BYTE const s=BlackDonglePal;
   WORD d=0x00FF; // D0-D7 undriven
   if(s&0x01) d|=1<<9;  // pin 12
   if(s&0x02) d|=1<<11; // pin 13
@@ -157,6 +189,85 @@ WORD SynthworksDongleRead() { // what the CPU sees on a ROM3 read
   if(s&0x20) d|=1<<10; // pin 17
   if(s&0x40) d|=1<<12; // pin 18
   if(s&0x80) d|=1<<14; // pin 19
+  return d;
+}
+#endif
+
+#if defined(SSE_DONGLE_RED)
+/*  Steinberg red dongle for Cubase 3 ("keystein", TPH / Unnamed Villain).
+    One Intel 5C060 (or Altera EP600) EPLD in the cartridge port:
+      CLK and /OE (pin 2) = ROM3, pin 14 = A8, pin 22 = D8.
+    The 16 macrocells are T flip-flops (Q ^= SOP), clocked at the end of each
+    ROM3 read (rising edge of ROM3, any byte). During a ROM3 read the chip
+    drives D8 with pin 22's register; no other data line is connected.
+    Equations from the JED2EQN listing of SRD_OK (cubase3_dongle.v header),
+    checked term by term against the SRD_OK fuse map and against the
+    verilog body for all 65536 states x A8.
+    Registers clear at power-up.
+    State: bit 0-7 = pins 3-10, bit 8-14 = pins 15-21, bit 15 = pin 22 (D8).
+*/
+
+WORD RedDongleState=0;
+
+static WORD RedDongleStep(WORD s,bool a8) {
+  bool const p03=(s>>0)&1,p04=(s>>1)&1,p05=(s>>2)&1,p06=(s>>3)&1,p07=(s>>4)&1,p08=(s>>5)&1,p09=(s>>6)&1,p10=(s>>7)&1,
+    p15=(s>>8)&1,p16=(s>>9)&1,p17=(s>>10)&1,p18=(s>>11)&1,p19=(s>>12)&1,p20=(s>>13)&1,p21=(s>>14)&1,p22=(s>>15)&1;
+  bool const t03=(!p03&&!a8)
+    ||(p03&&a8);
+  bool const t04=(!p04&&a8)
+    ||(p03&&!p04&&!a8)
+    ||(p03&&p04&&a8);
+  bool const t05=(p03&&!p05&&a8)
+    ||(p04&&p05&&a8)
+    ||(p03&&p04&&!p05&&!a8);
+  bool const t06=(p03&&!p06&&!a8)
+    ||(p04&&!p05&&p06)
+    ||(p03&&p04&&p05&&!p06&&!a8);
+  bool const t07=(!p03&&p05&&!p07)
+    ||(!p04&&!p06&&p07&&a8)
+    ||(p03&&p04&&p05&&p06&&!p07&&!a8);
+  bool const t08=(!p03&&!p05&&p07&&!p08)
+    ||(!p04&&p06&&p08&&a8)
+    ||(p03&&p04&&p05&&p06&&p07&&!p08&&!a8);
+  bool const t09=(!p07&&p08&&!p09)
+    ||(p04&&!p05&&!p06&&p09)
+    ||(p03&&p04&&p05&&p06&&p07&&p08&&!p09&&!a8);
+  bool const t10=(!p04&&p07&&!p08&&!p10)
+    ||(p05&&p06&&!p09&&p10)
+    ||(p03&&p04&&p05&&p06&&p07&&p08&&p09&&!p10&&!a8);
+  bool const t15=(!p07&&p08&&!p15)
+    ||(!p06&&p09&&!p10&&p15)
+    ||(p03&&p04&&p05&&p06&&p07&&p08&&p09&&p10&&!a8&&!p15);
+  bool const t16=(!p09&&!p15&&p16)
+    ||(!p08&&p10&&!p16)
+    ||(p03&&p04&&p05&&p06&&p07&&p08&&p09&&p10&&!a8&&p15&&!p16);
+  bool const t17=(!p08&&p17)
+    ||(!p10&&!p16&&!p17)
+    ||(p03&&p04&&p05&&p06&&p07&&p08&&p09&&p10&&!a8&&p15&&p16&&!p17);
+  bool const t18=(!p15&&p16&&p18)
+    ||(p08&&!p10&&p17&&!p18)
+    ||(p03&&p04&&p05&&p06&&p07&&p08&&p09&&p10&&!a8&&p15&&p16&&p17&&!p18);
+  bool const t19=(p10&&!p15&&!p19)
+    ||(p16&&!p17&&p18&&p19)
+    ||(p03&&p04&&p05&&p06&&p07&&p08&&p09&&p10&&!a8&&p15&&p16&&p17&&p18&&!p19);
+  bool const t20=(!p16&&!p19&&!p20)
+    ||(p17&&!p18&&p20)
+    ||(p03&&p04&&p05&&p06&&p07&&p08&&p09&&p10&&!a8&&p15&&p16&&p17&&p18&&p19&&!p20);
+  bool const t21=(!p17&&p18&&!p21)
+    ||(!p16&&p19&&!p20&&p21)
+    ||(p03&&p04&&p05&&p06&&p07&&p08&&p09&&p10&&!a8&&p15&&p16&&p17&&p18&&p19&&p20&&!p21);
+  bool const t22=(!p04&&p22)
+    ||(p05&&a8&&!p22)
+    ||(p09&&!a8&&!p16&&!p18&&p22)
+    ||(!p06&&p09&&a8&&p17&&!p21&&p22)
+    ||(p03&&p04&&p05&&p06&&p07&&p08&&p09&&p10&&!a8&&p15&&p16&&p17&&p18&&p19&&p20&&p21&&!p22);
+  return (WORD)(((p03^t03)<<0)|((p04^t04)<<1)|((p05^t05)<<2)|((p06^t06)<<3)|((p07^t07)<<4)|((p08^t08)<<5)|((p09^t09)<<6)|((p10^t10)<<7)|((p15^t15)<<8)|((p16^t16)<<9)|((p17^t17)<<10)|((p18^t18)<<11)|((p19^t19)<<12)|((p20^t20)<<13)|((p21^t21)<<14)|((p22^t22)<<15));
+}
+
+
+WORD RedDongleRom3(MEM_ADDRESS ad) { // a ROM3 read: data, then clock
+  WORD d=(RedDongleState&0x8000) ? 0xFFFF : 0xFEFF; // only D8 driven
+  RedDongleState=RedDongleStep(RedDongleState,(ad>>8)&1);
   return d;
 }
 #endif
